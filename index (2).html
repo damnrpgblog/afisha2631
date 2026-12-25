@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Афиша Челябинск: 26 – 31 декабря</title>
+    <style>
+        :root {
+            --primary-color: #2c3e50;
+            --accent-color: #e74c3c;
+            --bg-color: #ffffff;
+            --card-bg: #f8f9fa;
+            --text-main: #333;
+            --text-muted: #666;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            margin: 0;
+            padding: 10px;
+            background-color: transparent;
+            color: var(--text-main);
+        }
+        #widgetRoot {
+            max-width: 800px;
+            margin: 0 auto;
+            background: var(--bg-color);
+            border-radius: 12px;
+            overflow: hidden;
+        }
+        .tabs-nav {
+            display: flex;
+            overflow-x: auto;
+            background: #eee;
+            gap: 2px;
+            scrollbar-width: none;
+        }
+        .tabs-nav::-webkit-scrollbar { display: none; }
+        .tab-btn {
+            flex: 1;
+            min-width: 80px;
+            padding: 12px 5px;
+            border: none;
+            background: #eee;
+            cursor: pointer;
+            text-align: center;
+            transition: 0.3s;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .tab-btn.active {
+            background: var(--bg-color);
+            border-bottom: 3px solid var(--accent-color);
+        }
+        .tab-btn .date-num { font-weight: bold; font-size: 1.1em; }
+        .tab-btn .day-name { font-size: 0.8em; color: var(--text-muted); text-transform: uppercase; }
+        .events-container {
+            padding: 15px;
+            display: flex;
+            flex-direction: column; 
+            gap: 15px;
+            min-height: 550px;
+        }
+        .event-card {
+            display: flex;
+            flex-direction: column;
+            background: var(--card-bg);
+            border-radius: 8px;
+            padding: 15px;
+            cursor: pointer;
+            border-left: 4px solid var(--primary-color);
+            transition: transform 0.2s, box-shadow 0.2s;
+            flex-shrink: 0;
+        }
+        .event-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        .event-header {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.85em;
+            margin-bottom: 8px;
+        }
+        .category { color: var(--accent-color); font-weight: bold; text-transform: uppercase; }
+        .age-badge { background: #ddd; padding: 2px 6px; border-radius: 4px; font-weight: bold; }
+        .event-title {
+            font-size: 1.2em;
+            font-weight: bold;
+            margin-bottom: 8px;
+            line-height: 1.3;
+        }
+        .event-info-line {
+            font-size: 0.9em;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.85);
+            display: none;
+            z-index: 1000;
+            padding: 20px;
+            overflow-y: auto;
+        }
+        .detail-card {
+            background: #fff;
+            max-width: 600px;
+            margin: 10px auto;
+            border-radius: 12px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+        .detail-desc { line-height: 1.6; margin: 20px 0; color: #444; white-space: pre-wrap; font-size: 1.05em; }
+        .info-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            background: #f0f2f5;
+            padding: 15px;
+            border-radius: 8px;
+            font-size: 0.95em;
+        }
+        .info-box strong { display: block; color: var(--text-muted); margin-bottom: 4px; text-transform: uppercase; font-size: 0.8em; }
+        .price-tag {
+            margin-top: 15px;
+            padding: 12px;
+            background: #fff3cd;
+            border-radius: 6px;
+            font-weight: bold;
+            text-align: center;
+            border: 1px solid #ffeeba;
+        }
+        .back-btn-container {
+            margin-top: 30px;
+            border-top: 1px solid #eee;
+            padding-top: 20px;
+        }
+        .back-btn {
+            display: block;
+            width: 100%;
+            padding: 16px;
+            background: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.3s;
+            text-align: center;
+        }
+        .back-btn:hover { background: #34495e; }
+    </style>
+</head>
+<body>
+<div id="widgetRoot">
+    <div class="tabs-nav" id="tabsNav"></div>
+    <div class="events-container" id="eventsList"></div>
+</div>
+<div class="overlay" id="overlay" onclick="if(event.target === this) closeDetails()">
+    <div class="detail-card" id="detailCard">
+        <div id="detailContent"></div>
+        <div class="back-btn-container">
+            <button class="back-btn" onclick="closeDetails()">← Назад на афишу</button>
+        </div>
+    </div>
+</div>
+<script>
+    const days = [
+        { date: '2026-12-26', name: 'СБ', display: '26.12' },
+        { date: '2026-12-27', name: 'ВС', display: '27.12' },
+        { date: '2026-12-28', name: 'ПН', display: '28.12' },
+        { date: '2026-12-29', name: 'ВТ', display: '29.12' },
+        { date: '2026-12-30', name: 'СР', display: '30.12' },
+        { date: '2026-12-31', name: 'ЧТ', display: '31.12' }
+    ];
+
+    const events = [
+        /* 26 ДЕКАБРЯ (СБ) */
+        {
+            id: 1,
+            date: '2026-12-26',
+            title: 'Детская программа «Вершина-2027»',
+            category: 'Городские события',
+            time: '14:00–16:00',
+            age: '0+',
+            location: 'ТРК «Горки» (фудкорт, 2-й этаж)',
+            price: 'Вход свободный',
+            desc: 'Для семейного отдыха в городе запланированы бесплатные анимационные уличные и сценические площадки. В субботу, 26 декабря, в ТРК «Горки» (фудкорт, 2-й этаж) пройдет программа «Вершина-2027» с номерами театра танца Deep и сказочными персонажами (с 14:00 до 16:00, 0+). Вход свободный.'
+        },
+        {
+            id: 2,
+            date: '2026-12-26',
+            title: 'Уличная акция «Рэп-стульчик для Деда Мороза»',
+            category: 'Перформанс',
+            time: '17:00–18:00',
+            age: '18+',
+            location: 'Пешеходная часть улицы Кирова',
+            price: 'Вход свободный',
+            desc: 'Ироничный перформанс на пешеходной Кировке, переосмысляющий советскую традицию чтения новогодних стихов на табуретке перед елкой. Любой прохожий может подняться на стул и зачитать рэп-трек сказочному персонажу. Авторам самых ритмичных и оригинальных текстов организаторы вручат памятные подарки.'
+        },
+        {
+            id: 3,
+            date: '2026-12-26',
+            title: '«Керосиновые игры» на ГЛК «Райдер»',
+            category: 'Спорт',
+            time: '17:30–19:30',
+            age: '0+',
+            location: 'ГЛК «Райдер» (Миасс, ул. Ильмен-Тау, 22а)',
+            price: '300 руб. (требуется предварительная регистрация)',
+            desc: 'Традиционные любительские вечерние старты на горнолыжном склоне Миасса. Участники совершают ночной спуск по трассам в карнавальных костюмах с фонарями, гирляндами и световыми элементами. В программе — детский заезд на учебном склоне, командный спуск взрослых лыжников «паровозиком», скоростные заезды на время и прыжки с учебного трамплина.'
+        },
+        {
+            id: 4,
+            date: '2026-12-26',
+            title: '«Кто боится Вирджинии Вульф?»',
+            category: 'Спектакль',
+            time: '19:00',
+            age: '18+',
+            location: 'Театр «Многогранник» (ул. Тимирязева, 12а)',
+            price: '1200 руб.',
+            desc: 'Психологическая драма по канонической пьесе американского драматурга Эдварда Олби. Камерная постановка исследует кризис супружеских отношений на примере профессора истории Джорджа и его жены Марты. Случайная домашняя вечеринка с молодой парой оборачивается серией изощренных психологических манипуляций, где за внешней респектабельностью обнажаются старые обиды, иллюзии и страх одиночества.'
+        },
+        {
+            id: 5,
+            date: '2026-12-26',
+            title: 'Историческая драма «Рождение империи»',
+            category: 'Кино',
+            time: 'в прокате с 25 декабря (сеансы от 21:10)',
+            age: '12+',
+            location: 'Кинотеатры города (включая «Синема Парк Горки»)',
+            price: 'от 390 руб.',
+            desc: 'Историческая драма режиссера Андрея Кравчука («Адмиралъ», «Викинг», «Союз спасения»). Фильм охватывает узловой период правления Петра I после возвращения Великого посольства в Москву. Картина концентрируется на тяготах Северной войны против шведской армии Карла XII, дипломатической блокаде, внутренних заговорах и цене, которую пришлось заплатить русскому государству за выход к Балтийскому морю и провозглашение империи.'
+        },
+        {
+            id: 6,
+            date: '2026-12-26',
+            title: 'Трагикомедия «Дебют» (The Debut)',
+            category: 'Кино',
+            time: 'в прокате с 25 декабря',
+            age: '18+',
+            location: '«Синема Парк Горки» (ул. Артиллерийская, 136)',
+            price: 'от 390 руб.',
+            desc: 'Американская трагикомедия режиссера Джесси Айзенберга. Главная героиня Мона всю жизнь подчиняла свои интересы потребностям семьи, пока неожиданно для близких не решила пройти прослушивание в любительский театр. Несмотря на отсутствие сценического опыта, требовательный режиссер труппы разглядел в ней потенциал. Однако работа над скромной ролью постепенно стирает границы между сценой и реальностью, заставляя героиню переосмыслить прежнюю жизнь.'
+        },
+        {
+            id: 7,
+            date: '2026-12-26',
+            title: '«Гарри Поттер» (сериал) на большом экране',
+            category: 'Кино',
+            time: 'с 26 по 30 декабря',
+            age: '12+',
+            location: 'ТРЦ «Алмаз», ТРК «Фокус», КРК «Мегаполис»',
+            price: '350–690 руб.',
+            desc: 'Сеть «Мягкий кинотеатр» выпускает в прокат первые два эпизода новой сериальной адаптации произведений Джоан Роулинг. Проект перезапускает хронологию приключений юного волшебника: от жизни под лестницей в доме Дурслей и первого письма из Хогвартса до знакомства с Косым переулком и распределения по факультетам школы магии.'
+        },
+
+        /* 27 ДЕКАБРЯ (ВС) */
+        {
+            id: 8,
+            date: '2026-12-27',
+            title: 'Спектакль «Серебряное копытце»',
+            category: 'Спектакль',
+            time: '10:00',
+            age: '6+',
+            location: 'Челябинский театр кукол (ул. Кирова, 8)',
+            price: 'от 600 руб.',
+            desc: 'Театр кукол имени Валерия Вольховского представляет две праздничные программы главного режиссера Александра Борока. Спектакль «Серебряное копытце» по уральскому сказу Павла Бажова рассказывает историю сиротки Даренки и деда Коковани с традиционным хороводом перед показом (27 и 30 декабря в 10:00, от 600 руб., 6+).'
+        },
+        {
+            id: 9,
+            date: '2026-12-27',
+            title: '«Нуреев: Щелкунчик» на экране «Киномакс-Урал»',
+            category: 'Кино',
+            time: '12:00',
+            age: '6+',
+            location: '«Киномакс-Урал» (ул. Воровского, 6)',
+            price: 'от 500 руб.',
+            desc: 'Киноверсия балета в постановке Венской государственной оперы (Wiener Staatsoper). Хореографическая редакция Рудольфа Нуреева, созданная в 1985 году для Парижской оперы, смещает акценты с детской сказки в сторону психологического исследования взросления и тревог первой любви. Визуальный ряд строится на сюрреалистичных мотивах в сценографии Николаса Георгиадиса и сложной академической технике нуреевского танца.'
+        },
+        {
+            id: 10,
+            date: '2026-12-27',
+            title: '«Электрощелкунчик» в Театре современного танца',
+            category: 'Спектакль',
+            time: '15:00',
+            age: '6+',
+            location: 'Челябинский театр современного танца (ул. Новороссийская, 63)',
+            price: '850 руб.',
+            desc: 'Пластический спектакль в жанре футуристической киберсказки. Действие перенесено в 2326 год: человечество живет в тотальной виртуальной реальности, и единственным поводом выйти в офлайн остается древняя новогодняя ночь. Раз в триста лет жители Земли покидают сеть, собираются среди серверных стоек и призрачных огней системных блоков, чтобы вспомнить физический мир, хруст настоящего снега и старую сказку о Щелкунчике.'
+        },
+        {
+            id: 11,
+            date: '2026-12-27',
+            title: 'Экскурсия «Уездный Бродвей: как гулял дореволюционный Челябинск»',
+            category: 'Экскурсия',
+            time: '17:00–19:00',
+            age: '16+',
+            location: 'Сбор в Арт-сквере на набережной реки Миасс; продолжение — пр. Ленина, 51',
+            price: '1300 руб.',
+            desc: 'Историческая экскурсия краеведа Марии Сушковой в тандеме с музыкальной программой. Маршрут знакомит с увеселительной жизнью дореволюционного купеческого города: ресторанными буднями на речных островах Миасса, гастролями труппы Малого театра и Веры Комиссаржевской, расследованием кражи драгоценностей из гримерки и цирковыми номерами шапито. Финал полуторачасовой прогулки пройдет в «Театральной кофейне» под романсы и авторскую музыкальную постановку Марии Козловой.'
+        },
+        {
+            id: 12,
+            date: '2026-12-27',
+            title: 'Утренник «В гостях у Дедушки Мороза»',
+            category: 'Спектакль',
+            time: '18:00',
+            age: '0+',
+            location: 'Челябинский театр кукол (ул. Кирова, 8)',
+            price: 'от 900 руб.',
+            desc: 'Для самых маленьких зрителей подготовлен интерактивный утренник «В гостях у Дедушки Мороза» с хороводами, загадками и лесными персонажами (27 декабря в 18:00, от 900 руб., 0+).'
+        },
+
+        /* 28 ДЕКАБРЯ (ПН) */
+        {
+            id: 13,
+            date: '2026-12-28',
+            title: '«Алиса в Стране чудес» в театре «Манекен»',
+            category: 'Спектакль',
+            time: '10:00, 12:30, 15:00, 18:00',
+            age: '6+',
+            location: 'Театр «Манекен» (ул. Пушкина, 64)',
+            price: '700–1500 руб.',
+            desc: 'Премьерный спектакль режиссера Игоря Бармасова на обновленной сцене театра «Манекен». Постановка отталкивается не столько от буквального текста Льюиса Кэрролла, сколько от его парадоксальной логики и законов сновидений. Спектакль исследует тему взросления и непохожести ребенка на окружающий мир через серию визуальных метафор, игр с пространством и пластических номеров.'
+        },
+        {
+            id: 14,
+            date: '2026-12-28',
+            title: '«Письма снежного деда» в Молодежном театре',
+            category: 'Спектакль',
+            time: '11:00',
+            age: '0+',
+            location: 'Челябинский молодежный театр (ул. Кирова, 116)',
+            price: 'от 500 руб.',
+            desc: 'Новая семейная постановка Челябинского молодежного театра в формате камерной сказки. В центре сюжета — история взросления, детских надежд и переписки со сказочным волшебником, помогающая зрителям по-новому взглянуть на традиционный семейный праздник.'
+        },
+
+        /* 29 ДЕКАБРЯ (ВТ) */
+        {
+            id: 15,
+            date: '2026-12-29',
+            title: 'Сборный корпоративный вечер в банкетном зале MORE AMORE',
+            category: 'Вечеринка',
+            time: '17:30 (программа в 18:00)',
+            age: '18+',
+            location: 'Банкетный зал MORE AMORE (ул. Энгельса, 107)',
+            price: '7000 руб. за персону (бронь по тел. +7 351 225-70-50)',
+            desc: 'Формат праздничного вечера для небольших рабочих коллективов и дружеских компаний, решивших объединиться на общей площадке. В стоимость входного билета включены банкетное меню от шеф-повара, развлекательная программа с ведущим, диджеем, фотографом, Дедом Морозом и Снегурочкой. Алкогольные напитки гости могут принести с собой без оплаты пробкового сбора.'
+        },
+        {
+            id: 16,
+            date: '2026-12-29',
+            title: 'Досрочный Новый год в баре «ФортеПьяно»',
+            category: 'Вечеринка',
+            time: '21:00',
+            age: '18+',
+            location: 'Ресторан-бар «ФортеПьяно» (ул. Кирова, 100)',
+            price: 'Бронирование столов по тел. +7 908 083-21-00',
+            desc: 'Ресторан-бар на пешеходной Кировке предлагает отметить наступление праздника досрочно в воскресный вечер. В программе — живой концерт кавер-группы «Вайс Бэнд», танцевальный блок, конкурсы поздравлений и тостов, а также визит Деда Мороза. Гостям в праздничных карнавальных костюмах заведение приготовило комплименты.'
+        },
+
+        /* 30 ДЕКАБРЯ (СР) */
+        {
+            id: 17,
+            date: '2026-12-30',
+            title: 'Спектакль «Серебряное копытце»',
+            category: 'Спектакль',
+            time: '10:00',
+            age: '6+',
+            location: 'Челябинский театр кукол (ул. Кирова, 8)',
+            price: 'от 600 руб.',
+            desc: 'Театр кукол имени Валерия Вольховского представляет две праздничные программы главного режиссера Александра Борока. Спектакль «Серебряное копытце» по уральскому сказу Павла Бажова рассказывает историю сиротки Даренки и деда Коковани с традиционным хороводом перед показом (27 и 30 декабря в 10:00, от 600 руб., 6+).'
+        },
+        {
+            id: 18,
+            date: '2026-12-30',
+            title: '«Щелкунчик. Ожившая сказка» в ЦМТ',
+            category: 'Балет',
+            time: '17:00, 20:00',
+            age: '0+',
+            location: 'Конгресс-холл Центра международной торговли (пр. Ленина, 35)',
+            price: 'от 1700 до 2200 руб.',
+            desc: 'Гастрольная постановка петербургского Камерного театра русского балета «Северная Пальмира». Хореограф Олеся Гапиенко взяла за основу редакцию Василия Вайнонена 1934 года, дополнив академический танец световыми эффектами сотен свечей и мультимедийным 3D-мэппингом. Цифровые проекции реагируют на рисунок танца солистов, визуализируя битву с Мышиным королем и зимний Конфетенбург.'
+        },
+
+        /* 31 ДЕКАБРЯ (ЧТ) */
+        {
+            id: 19,
+            date: '2026-12-31',
+            title: 'Квест-представление «Похищение звезд»',
+            category: 'Городские события',
+            time: '14:00–15:00',
+            age: '0+',
+            location: 'ЦПКиО им. Ю. А. Гагарина',
+            price: 'Вход свободный',
+            desc: 'В канун Нового года, 31 декабря, в Центральном парке культуры и отдыха им. Ю. А. Гагарина для детей старше трех лет устроят интерактивное представление «Похищение звезд» (с 14:00 до 15:00, 0+). Вход свободный.'
+        },
+        {
+            id: 20,
+            date: '2026-12-31',
+            title: '«Щелкунчик. Ожившая сказка» в ЦМТ',
+            category: 'Балет',
+            time: '17:00',
+            age: '0+',
+            location: 'Конгресс-холл Центра международной торговли (пр. Ленина, 35)',
+            price: 'от 1700 до 2200 руб.',
+            desc: 'Гастрольная постановка петербургского Камерного театра русского балета «Северная Пальмира». Хореограф Олеся Гапиенко взяла за основу редакцию Василия Вайнонена 1934 года, дополнив академический танец световыми эффектами сотен свечей и мультимедийным 3D-мэппингом. Цифровые проекции реагируют на рисунок танца солистов, визуализируя битву с Мышиным королем и зимний Конфетенбург.'
+        },
+        {
+            id: 21,
+            date: '2026-12-31',
+            title: 'Новогодняя ночь в лофте «ЛюбаПетя»',
+            category: 'Вечеринка',
+            time: '19:00',
+            age: '18+',
+            location: 'Арт-пространство «ЛюбаПетя» (ул. Свободы, 2, корп. 5, лофт 3.17)',
+            price: '3300 руб.',
+            desc: 'Камерная альтернатива ресторанным банкетам в арт-оранжерее креативного кластера на улице Свободы. Программа рассчитана на небольшую компанию: мастер-класс по приготовлению коктейлей, угощения домашней выпечкой, тематический квиз, настольные игры и ночной кинопросмотр праздничных фильмов до утра.'
+        }
+    ];
+
+    let currentDay = '2026-12-26';
+
+    function sendHeight() {
+        setTimeout(() => {
+            const height = document.documentElement.scrollHeight || document.body.scrollHeight;
+            window.parent.postMessage({ frameHeight: height }, '*');
+        }, 50);
+    }
+
+    function renderTabs() {
+        const tabsNav = document.getElementById('tabsNav');
+        tabsNav.innerHTML = '';
+        days.forEach(day => {
+            const btn = document.createElement('button');
+            btn.className = `tab-btn ${day.date === currentDay ? 'active' : ''}`;
+            btn.onclick = () => setDay(day.date);
+            btn.innerHTML = `
+                <span class="day-name">${day.name}</span>
+                <span class="date-num">${day.display}</span>
+            `;
+            tabsNav.appendChild(btn);
+        });
+    }
+
+    function renderEvents() {
+        const container = document.getElementById('eventsList');
+        container.innerHTML = '';
+        
+        const filtered = events.filter(e => e.date === currentDay);
+        filtered.sort((a, b) => a.time.localeCompare(b.time));
+
+        if (filtered.length === 0) {
+            container.innerHTML = '<div style="text-align: center; color: var(--text-muted); padding: 40px 0;">В этот день событий нет</div>';
+            sendHeight();
+            return;
+        }
+
+        filtered.forEach(ev => {
+            const card = document.createElement('div');
+            card.className = 'event-card';
+            card.onclick = () => showDetails(ev.id);
+            card.innerHTML = `
+                <div class="event-header">
+                    <span class="category">${ev.category}</span>
+                    <span class="age-badge">${ev.age}</span>
+                </div>
+                <div class="event-title">${ev.title}</div>
+                <div class="event-info-line">
+                    <span>🕒 ${ev.time}</span>
+                    <span>📍 ${ev.location}</span>
+                </div>
+            `;
+            container.appendChild(card);
+        });
+        
+        sendHeight();
+    }
+
+    function setDay(date) {
+        currentDay = date;
+        renderTabs();
+        renderEvents();
+    }
+
+    function showDetails(id) {
+        const ev = events.find(e => e.id === id);
+        if (!ev) return;
+
+        const content = document.getElementById('detailContent');
+        content.innerHTML = `
+            <div class="event-header">
+                <span class="category">${ev.category}</span>
+                <span class="age-badge">${ev.age}</span>
+            </div>
+            <h2 style="margin-top:0; margin-bottom: 15px; font-size: 1.4em; line-height: 1.3;">${ev.title}</h2>
+            <div class="detail-desc">${ev.desc}</div>
+            <div class="info-grid">
+                <div class="info-box">
+                    <strong>Когда</strong>
+                    ${ev.time}
+                </div>
+                <div class="info-box">
+                    <strong>Где</strong>
+                    ${ev.location}
+                </div>
+            </div>
+            <div class="price-tag">Билеты: ${ev.price}</div>
+        `;
+
+        document.getElementById('overlay').style.display = 'block';
+        document.body.style.overflow = 'hidden';
+        sendHeight();
+    }
+
+    function closeDetails() {
+        document.getElementById('overlay').style.display = 'none';
+        document.body.style.overflow = 'auto';
+        sendHeight();
+    }
+
+    window.addEventListener('resize', sendHeight);
+
+    renderTabs();
+    renderEvents();
+</script>
+</body>
+</html>
